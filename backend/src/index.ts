@@ -4,8 +4,11 @@ import express from "express";
 import cookieParser from "cookie-parser";
 import { config } from "./config/app.config";
 import authRoutes from "./routes/auth.route";
+import sessionRoutes from "./routes/session.route";
 import { errorHandler } from "./middlewares/errorHandler";
 import connectDatabase from "./db";
+import authenticate from "./middlewares/authenticate";
+import userRoutes from "./routes/user.route";
 
 const app = express();
 const BASE_PATH = config.BASE_PATH;
@@ -21,6 +24,8 @@ app.use(
 app.use(cookieParser());
 
 app.use(`${BASE_PATH}/auth`, authRoutes);
+app.use(`${BASE_PATH}/session`, authenticate, sessionRoutes);
+app.use(`${BASE_PATH}/user`, authenticate, userRoutes);
 
 app.use(errorHandler);
 
