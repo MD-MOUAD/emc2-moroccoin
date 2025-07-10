@@ -1,8 +1,5 @@
 import { config } from "../config/app.config";
 import { HTTPStatus } from "../config/http.config";
-import SessionModel, { SessionDocument } from "../db/models/session.model";
-import UserModel from "../db/models/user.model";
-import VerificationCodeModel from "../db/models/verification.model";
 import { sendEmail } from "../email/sendMail";
 import {
   passwordResetTemplate,
@@ -10,15 +7,23 @@ import {
 } from "../email/templates/template";
 import { ErrorCode } from "../lib/enums/error-code.enum";
 import { VerificationEnum } from "../lib/enums/verification-code.enum";
-import { hashValue } from "../lib/utils/bcrypt";
+import prisma from "../lib/prisma";
+import { compareValue, hashValue } from "../lib/utils/bcrypt";
 import { appAssert } from "../lib/utils/catch-errors";
 import {
   fiveMinutesAgo,
   fortyFiveMinutesFromNow,
   oneDayFromNow,
+  oneWeekFromNow,
 } from "../lib/utils/date-time";
 import { signToken, verifyToken } from "../lib/utils/jwt";
 import { logger } from "../lib/utils/logger";
+import { generateUniqueCode } from "../lib/utils/uuid";
+import {
+  createWalletForUser,
+  getUserByEmail,
+  publicUserSelect,
+} from "./user.service";
 
 export type CreateAccountParams = {
   name: string;
@@ -29,7 +34,7 @@ export type CreateAccountParams = {
 export const createAccount = async (data: CreateAccountParams) => {
   const { name, email, password } = data;
   // assert that the user doesn't already exists
-  const existingUser = await UserModel.exists({ email });
+  const existingUser = await getUserByEmail(email);
   appAssert(
     !existingUser,
     HTTPStatus.CONFLICT,
@@ -38,15 +43,20 @@ export const createAccount = async (data: CreateAccountParams) => {
   );
 
   // create new user
-  const newUser = await UserModel.create({ name, email, password });
-  const userId = newUser._id;
-  logger.info(`Account created with user ID: ${newUser._id}`);
+  const newUser = await prisma.user.create({
+    data: { name, email, password },
+    select: publicUserSelect,
+  });
+  logger.info(`Account created with user ID: ${newUser.id}`);
 
   // create verification code
-  const verification = await VerificationCodeModel.create({
-    userId,
-    type: VerificationEnum.EMAIL_VERIFICATION,
-    expiresAt: oneDayFromNow(),
+  const verification = await prisma.verificationCode.create({
+    data: {
+      userId: newUser.id,
+      type: VerificationEnum.EMAIL_VERIFICATION,
+      code: generateUniqueCode(),
+      expiresAt: oneDayFromNow(),
+    },
   });
 
   // send verification email
@@ -57,6 +67,9 @@ export const createAccount = async (data: CreateAccountParams) => {
     ...verifyEmailTemplate(verificationUrl),
   });
   logger.info(`Verification email sent to: ${newUser.email}`);
+
+  // create wallet
+  await createWalletForUser(newUser.id);
   // return new user
   return {
     user: newUser,
@@ -75,22 +88,17 @@ export const loginUser = async (data: LoginParams) => {
   logger.info(`Login attempt for email: ${email}`);
 
   // assert that the user exists
-  const user = await UserModel.findOne({ email });
-  if (!user) {
-    logger.warn(`Login failed: User with email ${email} not found`);
-  }
+  const user = await getUserByEmail(email, /* withPassword */ true);
+
   appAssert(
-    user,
+    user && user?.password,
     HTTPStatus.UNAUTHORIZED,
     "Invalid email or password",
     ErrorCode.AUTH_USER_NOT_FOUND
   );
 
   // Assert that the password is correct
-  const isPasswordCorrect = await user.comparePassword(password);
-  if (!isPasswordCorrect) {
-    logger.warn(`Login failed: Invalid password for email: ${email}`);
-  }
+  const isPasswordCorrect = await compareValue(password, user.password);
   appAssert(
     isPasswordCorrect,
     HTTPStatus.UNAUTHORIZED,
@@ -98,25 +106,31 @@ export const loginUser = async (data: LoginParams) => {
     ErrorCode.AUTH_USER_NOT_FOUND
   );
 
-  logger.info(`Creating session for user ID: ${user._id}`);
-  const session = await SessionModel.create({
-    userId: user._id,
-    userAgent,
+  logger.info(`Creating session for user ID: ${user.id}`);
+  const session = await prisma.session.create({
+    data: {
+      userId: user.id,
+      userAgent,
+      expiresAt: oneWeekFromNow(),
+    },
   });
 
-  logger.info(`Signing tokens for user ID: ${user._id}`);
+  logger.info(`Signing tokens for user ID: ${user.id}`);
   const accessToken = signToken("access", {
-    userId: user._id,
-    sessionId: session._id,
+    userId: user.id,
+    sessionId: session.id,
   });
 
   const refreshToken = signToken("refresh", {
-    sessionId: session._id,
+    sessionId: session.id,
   });
 
-  logger.info(`Login successful for user ID: ${user._id}`);
+  logger.info(`Login successful for user ID: ${user.id}`);
+  // Remove password before returning
+  const { password: _, ...userWithoutPassword } = user;
+
   return {
-    user,
+    user: userWithoutPassword,
     accessToken,
     refreshToken,
   };
@@ -132,7 +146,9 @@ export const refreshUserAccessToken = async (refreshToken: string) => {
   );
 
   const now = Date.now();
-  const session = await SessionModel.findById(payload.sessionId);
+  const session = await prisma.session.findUnique({
+    where: { id: payload.sessionId },
+  });
   // assert that the session exists and is not expired
   appAssert(
     session && session.expiresAt.getTime() > now,
@@ -143,20 +159,20 @@ export const refreshUserAccessToken = async (refreshToken: string) => {
 
   const accessToken = signToken("access", {
     userId: session.userId,
-    sessionId: session._id,
+    sessionId: session.id,
   });
 
-  return {
-    accessToken,
-  };
+  return { accessToken };
 };
 
 export const verifyEmail = async (code: string) => {
   // get the verification code
-  const validCode = await VerificationCodeModel.findOne({
-    code,
-    type: VerificationEnum.EMAIL_VERIFICATION,
-    expiresAt: { $gt: Date.now() },
+  const validCode = await prisma.verificationCode.findFirst({
+    where: {
+      code,
+      type: VerificationEnum.EMAIL_VERIFICATION,
+      expiresAt: { gt: new Date() },
+    },
   });
   appAssert(
     validCode,
@@ -165,42 +181,41 @@ export const verifyEmail = async (code: string) => {
   );
 
   // update the user's isVerified field
-  const updatedUser = await UserModel.findByIdAndUpdate(
-    validCode.userId,
-    {
-      isEmailVerified: true,
-    },
-    { new: true }
-  );
+  const updatedUser = await prisma.user.update({
+    where: { id: validCode.userId },
+    data: { isEmailVerified: true },
+    select: publicUserSelect,
+  });
+
   appAssert(
     updatedUser,
     HTTPStatus.INTERNAL_SERVER_ERROR,
     "Failed to verify email",
     ErrorCode.VERIFICATION_ERROR
   );
-  logger.info(`Email verified for user ID: ${updatedUser._id}`);
+  logger.info(`Email verified for user ID: ${updatedUser.id}`);
 
   // delete the verification code
-  await validCode.deleteOne();
+  await prisma.verificationCode.delete({ where: { id: validCode.id } });
 
   // return the user
-  return {
-    user: updatedUser,
-  };
+  return { user: updatedUser };
 };
 
 export const forgotPassword = async (email: string) => {
   // get the user
-  const user = await UserModel.findOne({ email });
+  const user = await getUserByEmail(email);
   appAssert(user, HTTPStatus.NOT_FOUND, "User not found");
 
   // check email rate limit (2 requests per 5 minutes)
   const fiveMinAgo = fiveMinutesAgo();
   const maxAttempts = 2;
-  const count = await VerificationCodeModel.countDocuments({
-    userId: user._id,
-    type: VerificationEnum.PASSWORD_RESET,
-    expiresAt: { $gt: fiveMinAgo },
+  const count = await prisma.verificationCode.count({
+    where: {
+      userId: user.id,
+      type: VerificationEnum.PASSWORD_RESET,
+      expiresAt: { gt: fiveMinAgo },
+    },
   });
   appAssert(
     count < maxAttempts,
@@ -211,10 +226,13 @@ export const forgotPassword = async (email: string) => {
 
   // create a new verification code
   const expiresAt = fortyFiveMinutesFromNow();
-  const verificationCode = await VerificationCodeModel.create({
-    userId: user._id,
-    type: VerificationEnum.PASSWORD_RESET,
-    expiresAt,
+  const verificationCode = await prisma.verificationCode.create({
+    data: {
+      userId: user.id,
+      code: generateUniqueCode(),
+      type: VerificationEnum.PASSWORD_RESET,
+      expiresAt,
+    },
   });
 
   const resetPasswordUrl = `${config.APP_ORIGIN}/reset-password?code=${
@@ -243,10 +261,12 @@ export const resetPassword = async ({
   password,
 }: ResetPasswordParams) => {
   // get the verification code
-  const validCode = await VerificationCodeModel.findOne({
-    code,
-    type: VerificationEnum.PASSWORD_RESET,
-    expiresAt: { $gt: Date.now() },
+  const validCode = await prisma.verificationCode.findFirst({
+    where: {
+      code,
+      type: VerificationEnum.PASSWORD_RESET,
+      expiresAt: { gt: new Date() },
+    },
   });
   appAssert(
     validCode,
@@ -254,34 +274,38 @@ export const resetPassword = async ({
     "Invalid or expired verification code"
   );
 
-  // hash the password
-  const hashedPassword = await hashValue(password);
-  // update the user's password
-  const updatedUser = await UserModel.findByIdAndUpdate(validCode.userId, {
-    password: hashedPassword,
+  // Password hashing happens in prisma middleware
+  const updatedUser = await prisma.user.update({
+    where: { id: validCode.userId },
+    data: { password },
+    select: publicUserSelect,
   });
+
   appAssert(
     updatedUser,
     HTTPStatus.INTERNAL_SERVER_ERROR,
     "Failed to reset password"
   );
   logger.info(
-    `Password reset for user ID: ${updatedUser._id}, deleting sessions`
+    `Password reset for user ID: ${updatedUser.id}, deleting sessions`
   );
 
   // delete the verification code
-  await validCode.deleteOne();
+  await prisma.verificationCode.delete({ where: { id: validCode.id } });
 
   // delete all sessions for the user
-  await SessionModel.deleteMany({ userId: updatedUser._id });
+  const { count: deletedCount } = await prisma.session.deleteMany({
+    where: { userId: updatedUser.id },
+  });
 
+  logger.info(
+    `Password reset for user ID: ${updatedUser.id}, ${deletedCount} session(s) deleted`
+  );
   // return the user
-  return {
-    user: updatedUser,
-  };
+  return { user: updatedUser };
 };
 
-export const logout = async (sessionId: SessionDocument["_id"]) => {
+export const logout = async (sessionId: string) => {
   logger.info(`Logging out session ID: ${sessionId}`);
-  return await SessionModel.findByIdAndDelete(sessionId);
+  await prisma.session.delete({ where: { id: sessionId } });
 };

@@ -2,10 +2,9 @@ import { appAssert } from "../lib/utils/catch-errors";
 import { HTTPStatus } from "../config/http.config";
 import { ErrorCode } from "../lib/enums/error-code.enum";
 import { verifyToken } from "../lib/utils/jwt";
-import { Types } from "mongoose";
-import SessionModel from "../db/models/session.model";
 import catchErrors from "./ catchErrors";
 import { clearAuthCookies } from "../lib/utils/cookies";
+import prisma from "../lib/prisma";
 
 export const authenticate = catchErrors(async (req, res, next) => {
   const accessToken = req.cookies.accessToken as string | undefined;
@@ -27,7 +26,10 @@ export const authenticate = catchErrors(async (req, res, next) => {
   );
 
   // Validate session
-  const session = await SessionModel.findById(payload.sessionId);
+  const session = await prisma.session.findUnique({
+    where: { id: payload.sessionId },
+    include: { user: true },
+  });
   const validSession = session && session.expiresAt > new Date();
   if (!validSession) clearAuthCookies(res);
   appAssert(
@@ -37,8 +39,9 @@ export const authenticate = catchErrors(async (req, res, next) => {
     ErrorCode.AUTH_INVALID_SESSION
   );
 
-  req.userId = payload.userId as Types.ObjectId;
-  req.sessionId = payload.sessionId as Types.ObjectId;
+  req.userId = payload.userId;
+  req.sessionId = payload.sessionId;
+  req.role = session.user.role;
   next();
 });
 

@@ -5,21 +5,24 @@
   "scripts": {
     "test": "echo \"Error: no test specified\" && exit 1",
     "dev": "ts-node-dev --files src/index.ts",
-    "build": "tsc && cp ./package.json ./dist",
-    "start": "node dist/index.js"
+    "build": "tsc && prisma generate && cp ./package.json ./dist",
+    "postinstall": "prisma generate",
+    "start": "node dist/index.js",
+    "migrate": "prisma migrate dev",
+    "seed": "ts-node prisma/seed.ts"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "description": "",
   "dependencies": {
+    "@prisma/client": "^6.11.1",
     "bcrypt": "^6.0.0",
     "cookie-parser": "^1.4.7",
     "cors": "^2.8.5",
     "dotenv": "^17.0.1",
     "express": "^5.1.0",
     "jsonwebtoken": "^9.0.2",
-    "mongoose": "^8.16.1",
     "resend": "^4.6.0",
     "uuid": "^11.1.0",
     "winston": "^3.17.0",
@@ -33,7 +36,7 @@
     "@types/dotenv": "^6.1.1",
     "@types/express": "^5.0.3",
     "@types/jsonwebtoken": "^9.0.10",
-    "@types/mongoose": "^5.11.96",
+    "prisma": "^6.11.1",
     "ts-node-dev": "^2.0.0",
     "typescript": "^5.8.3"
   }

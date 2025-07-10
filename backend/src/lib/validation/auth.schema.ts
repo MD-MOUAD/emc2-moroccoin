@@ -8,6 +8,7 @@ export const nameSchema = z
     required_error: "Name is required",
     invalid_type_error: "Name must be a string",
   })
+  .trim()
   .min(2, { message: "Name must be at least 2 characters long." })
   .max(50, { message: "Name must be at most 50 characters long." })
   .regex(/^[a-zA-Z\s]+$/, {

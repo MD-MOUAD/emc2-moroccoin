@@ -1,17 +1,15 @@
 import jwt from "jsonwebtoken";
 
 import { config } from "../../config/app.config";
-import { SessionDocument } from "../../db/models/session.model";
-import { UserDocument } from "../../db/models/user.model";
 
 // Token payload types
 export type RefreshTokenPayload = {
-  sessionId: SessionDocument["_id"];
+  sessionId: string;
 };
 
 export type AccessTokenPayload = {
-  userId: UserDocument["_id"];
-  sessionId: SessionDocument["_id"];
+  userId: string;
+  sessionId: string;
 };
 
 // Token type

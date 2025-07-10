@@ -1,0 +1,132 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  user
+  admin
+}
+
+enum TransactionType {
+  top_up
+  send
+  receive
+  refund
+}
+
+enum TransactionDirection {
+  credit
+  debit
+}
+
+enum TransferStatus {
+  completed
+  refunded
+}
+
+enum VerificationType {
+  EMAIL_VERIFICATION
+  PASSWORD_RESET
+}
+
+model User {
+  id                String             @id @default(uuid())
+  name              String
+  email             String             @unique
+  password          String
+  role              UserRole           @default(user)
+  isEmailVerified   Boolean            @default(false)
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+  sessions          Session[]
+  verificationCodes VerificationCode[]
+  wallet            Wallet?
+  transfersSent     Transfer[]         @relation("Sender")
+  transfersReceived Transfer[]         @relation("Receiver")
+  refundsIssued     Refund[]           @relation("RefundedBy")
+}
+
+model Wallet {
+  id           String              @id @default(uuid())
+  userId       String              @unique
+  balance      Int                 @default(0) // balance in cents
+  user         User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  topups       WalletTopup[]
+  transactions WalletTransaction[]
+}
+
+model WalletTopup {
+  id        String   @id @default(uuid())
+  walletId  String
+  amount    Int // amount in cents
+  createdAt DateTime @default(now())
+
+  wallet Wallet @relation(fields: [walletId], references: [id], onDelete: Cascade)
+}
+
+model Transfer {
+  id         String         @id @default(uuid())
+  senderId   String
+  receiverId String
+  amount     Int // amount in cents
+  status     TransferStatus @default(completed)
+  createdAt  DateTime       @default(now())
+
+  sender       User                @relation("Sender", fields: [senderId], references: [id])
+  receiver     User                @relation("Receiver", fields: [receiverId], references: [id])
+  transactions WalletTransaction[]
+  refund       Refund?
+}
+
+model WalletTransaction {
+  id         String               @id @default(uuid())
+  walletId   String
+  transferId String? // nullable for top-ups
+  type       TransactionType
+  direction  TransactionDirection
+  amount     Int // amount in cents
+  createdAt  DateTime             @default(now())
+
+  wallet   Wallet    @relation(fields: [walletId], references: [id], onDelete: Cascade)
+  transfer Transfer? @relation(fields: [transferId], references: [id])
+}
+
+model Refund {
+  id               String   @id @default(uuid())
+  transferId       String   @unique
+  refundedByUserId String
+  reason           String?
+  createdAt        DateTime @default(now())
+
+  transfer   Transfer @relation(fields: [transferId], references: [id], onDelete: Cascade)
+  refundedBy User     @relation("RefundedBy", fields: [refundedByUserId], references: [id])
+}
+
+model Session {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  userAgent String?
+  createdAt DateTime @default(now())
+  expiresAt DateTime
+
+  @@unique([id, userId]) // Allows scoped deletion of sessions by (id + userId)
+  @@index([expiresAt])
+}
+
+model VerificationCode {
+  id        String           @id @default(uuid())
+  userId    String
+  user      User             @relation(fields: [userId], references: [id])
+  code      String           @unique
+  type      VerificationType
+  createdAt DateTime         @default(now())
+  expiresAt DateTime
+
+  @@index([expiresAt])
+}

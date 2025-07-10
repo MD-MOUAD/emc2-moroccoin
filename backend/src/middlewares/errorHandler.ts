@@ -4,6 +4,7 @@ import { AppError } from "../lib/utils/catch-errors";
 import { ZodError } from "zod";
 import { clearAuthCookies, REFRESH_PATH } from "../lib/utils/cookies";
 import { ErrorCode } from "../lib/enums/error-code.enum";
+import { Prisma } from "@prisma/client";
 
 const formatZodError = (res: Response, error: ZodError) => {
   const errors = error?.issues?.map((err) => ({
@@ -47,6 +48,16 @@ export const errorHandler: ErrorRequestHandler = (
     return res.status(error.statusCode).json({
       message: error.message,
       errorCode: error.errorCode,
+    });
+  }
+
+  if (
+    error instanceof Prisma.PrismaClientKnownRequestError &&
+    error.code === "P2025"
+  ) {
+    return res.status(HTTPStatus.NOT_FOUND).json({
+      message: "Record not found",
+      errorCode: ErrorCode.RESOURCE_NOT_FOUND,
     });
   }
 
