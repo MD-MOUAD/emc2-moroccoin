@@ -24,7 +24,7 @@ export const sendEmail = async ({
   try {
     console.log("Sending email to", to);
     const mailer_receiver =
-      config.NODE_ENV === "production" ? to : "delivered@resend.dev";
+      config.NODE_ENV === "production" ? to : "mouadmouadkhanouch@gmail.com";
     const { data, error } = await resend.emails.send({
       from,
       to: Array.isArray(mailer_receiver) ? mailer_receiver : [mailer_receiver],

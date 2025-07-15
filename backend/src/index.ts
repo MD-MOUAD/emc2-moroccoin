@@ -6,7 +6,7 @@ import { config } from "./config/app.config";
 import authRoutes from "./routes/auth.route";
 import sessionRoutes from "./routes/session.route";
 import { errorHandler } from "./middlewares/errorHandler";
-import prisma from "./lib/prisma"; // your prisma client
+import prisma from "./lib/prisma";
 import authenticate from "./middlewares/authenticate";
 import userRoutes from "./routes/user.route";
 import walletRoutes from "./routes/wallet.route";
