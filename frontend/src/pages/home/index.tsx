@@ -130,7 +130,7 @@ const Home = () => {
         </div>
       </div>
       {/* Balance & operations */}
-      <section className="flex mt-4 flex-col gap-2 items-center px-8 py-10 bg-gray-100/50 dark:bg-stone-900/60 rounded-2xl">
+      <section className="flex mt-4 flex-col gap-2 items-center px-8 py-10 bg-gray-100/50 dark:bg-zinc-900/20 rounded-3xl drop-shadow-sm">
         <p className="text-muted-foreground/80">My balance</p>
         <p className="text-3xl  font-bold">
           {formatCentsToMAD(user?.wallet?.balance)}

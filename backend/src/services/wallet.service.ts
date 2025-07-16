@@ -3,6 +3,19 @@ import prisma from "../lib/prisma";
 import { appAssert } from "../lib/utils/catch-errors";
 import { toCents } from "../lib/utils/money";
 
+export const getWalletDetails = async (userId: string) => {
+  const wallet = await prisma.wallet.findUnique({
+    where: { userId },
+  });
+
+  appAssert(wallet, HTTPStatus.NOT_FOUND, "Wallet not found");
+
+  return {
+    message: "Wallet details fetched successfully.",
+    wallet,
+  };
+};
+
 export const topUp = async (userId: string, amount: number) => {
   const wallet = await prisma.wallet.findUnique({ where: { userId } });
   appAssert(wallet, HTTPStatus.NOT_FOUND, "Wallet not found");

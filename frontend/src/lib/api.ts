@@ -48,3 +48,8 @@ export const getAllSessions = async () => {
 
 export const deleteSession = async (id: string) =>
   await API.delete(`/session/${id}`);
+
+// User wallet
+type TopupTypes = { amount: number };
+export const walletTopup = async (data: TopupTypes) =>
+  await API.post("/wallet/topup", data);

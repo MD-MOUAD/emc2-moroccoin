@@ -10,6 +10,8 @@ import PublicRoute from "./routes/public.route";
 import Home from "./pages/home";
 import Session from "./pages/sessions";
 import AppLayout from "./layout/AppLayout";
+import Send from "./pages/send";
+import WalletTopupPage from "./pages/topup";
 
 const PageNotFound = () => {
   return <p>Page not found</p>;
@@ -31,6 +33,8 @@ function App() {
         <Route element={<AppLayout />}>
           <Route path="" element={<Home />} />
           <Route path="sessions" element={<Session />} />
+          <Route path="top-up" element={<WalletTopupPage />} />
+          <Route path="send" element={<Send />} />
         </Route>
       </Route>
       <Route path="*" element={<PageNotFound />} />

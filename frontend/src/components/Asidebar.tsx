@@ -10,7 +10,7 @@ import {
   MoonStarIcon,
   Settings,
   SunIcon,
-  User,
+  UserRound,
 } from "lucide-react";
 import {
   Sidebar,
@@ -60,7 +60,7 @@ const Asidebar = () => {
     {
       title: "Account",
       url: "#",
-      icon: User,
+      icon: UserRound,
     },
 
     {

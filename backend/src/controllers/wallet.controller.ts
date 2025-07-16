@@ -6,6 +6,13 @@ import {
 } from "../lib/validation/transaction.schema";
 import catchErrors from "../middlewares/ catchErrors";
 
+export const getWalletDetails = catchErrors(
+  async (req: Request, res: Response) => {
+    const result = await WalletService.getWalletDetails(req.userId);
+    res.status(200).json(result);
+  }
+);
+
 export const topUpWallet = catchErrors(async (req: Request, res: Response) => {
   const { amount } = TopUpSchema.parse(req.body);
   const result = await WalletService.topUp(req.userId, amount);
