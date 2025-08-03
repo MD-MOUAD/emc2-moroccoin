@@ -41,3 +41,12 @@ export const RefundSchema = z.object({
     .min(5, "Reason must be at least 5 characters long.")
     .max(255, "Reason must not exceed 255 characters."),
 });
+
+export const AddBeneficiarySchema = z.object({
+  beneficiaryEmail: z
+    .string({
+      required_error: "Email is required",
+      invalid_type_error: "Email must be a string",
+    })
+    .email("Invalid email address"),
+});

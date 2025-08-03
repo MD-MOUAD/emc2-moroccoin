@@ -1,6 +1,6 @@
 import { Request, Response } from "express";
 import catchErrors from "../../middlewares/ catchErrors";
-import { RefundSchema } from "../../lib/validation/transaction.schema";
+import { RefundSchema } from "../../lib/validation/wallet.schema";
 import { refundTransfer } from "../../services/admin.service";
 
 export const refundTransferController = catchErrors(

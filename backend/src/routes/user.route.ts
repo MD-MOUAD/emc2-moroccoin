@@ -1,9 +1,13 @@
 import { Router } from "express";
-import { getUserController } from "../controllers/user.controller";
+import {
+  findUserController,
+  getUserController,
+} from "../controllers/user.controller";
 
 const userRoutes = Router();
 
 // prefix: /user
 userRoutes.get("/", getUserController);
+userRoutes.get("/find", findUserController);
 
 export default userRoutes;

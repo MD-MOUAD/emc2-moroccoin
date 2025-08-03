@@ -3,7 +3,8 @@ import * as WalletService from "../services/wallet.service";
 import {
   TopUpSchema,
   SendMoneySchema,
-} from "../lib/validation/transaction.schema";
+  AddBeneficiarySchema,
+} from "../lib/validation/wallet.schema";
 import catchErrors from "../middlewares/ catchErrors";
 
 export const getWalletDetails = catchErrors(
@@ -29,5 +30,17 @@ export const getWalletTransactions = catchErrors(
   async (req: Request, res: Response) => {
     const result = await WalletService.getWalletTransactions(req.userId);
     res.status(200).json(result);
+  }
+);
+
+export const addBeneficiary = catchErrors(
+  async (req: Request, res: Response) => {
+    const { beneficiaryEmail } = AddBeneficiarySchema.parse(req.body);
+
+    const result = await WalletService.addBeneficiary(
+      req.userId,
+      beneficiaryEmail
+    );
+    res.status(201).json(result);
   }
 );

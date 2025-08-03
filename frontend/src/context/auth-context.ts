@@ -1,13 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import type { UserType } from "@/types";
 import { createContext, useContext } from "react";
-
-type UserType = {
-  name: string;
-  email: string;
-  isEmailVerified: boolean;
-  createdAt: Date;
-  updatedAt: Date;
-};
 
 // Define the context shape
 type AuthContextType = {

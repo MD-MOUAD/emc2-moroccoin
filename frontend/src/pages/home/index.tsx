@@ -1,41 +1,65 @@
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { useAuthContext } from "@/context/auth-context";
+import { getUserWallet, getUserWalletTransactions } from "@/lib/api";
 import { formatCentsToMAD } from "@/lib/money";
-import { Menu, Plus, Send, Wallet } from "lucide-react";
+import { formatDateTime } from "@/lib/time";
+import { useQuery } from "@tanstack/react-query";
+import { Loader, Menu, Plus, Send, Wallet } from "lucide-react";
 import { Link } from "react-router-dom";
 
 const Home = () => {
-  const user = {
-    id: "10",
-    name: "Mouad Khanouch",
-    email: "mouadmouadkhanouch@gmail.com",
-    imgUrl:
-      "https://avatars.githubusercontent.com/u/125469605?s=400&u=24d2c42468509cddcf8efc1c5cf172eb3826e6dc&v=4",
-    wallet: {
-      balance: 8750000,
-    },
-    beneficiaries: [
-      {
-        id: "20",
-        name: "Marcia Wallace",
-        imgUrl: "https://avatars.githubusercontent.com/u/125904818?v=4",
-      },
-      {
-        id: "21",
-        name: "Thomas Whitaker",
-        imgUrl: "https://avatars.githubusercontent.com/u/79245174?v=4",
-      },
-      {
-        id: "22",
-        name: "William Harris",
-        imgUrl: "https://avatars.githubusercontent.com/u/114681364?v=4",
-      },
-      {
-        id: "23",
-        name: "Alex Martin",
-        imgUrl: "https://avatars.githubusercontent.com/u/64100550?v=4",
-      },
-    ],
-  };
+  // const user = {
+  //   id: "10",
+  //   name: "Mouad Khanouch",
+  //   email: "mouadmouadkhanouch@gmail.com",
+  //   imgUrl:
+  //     "https://avatars.githubusercontent.com/u/125469605?s=400&u=24d2c42468509cddcf8efc1c5cf172eb3826e6dc&v=4",
+  //   wallet: {
+  //     balance: 8750000,
+  //   },
+  //   beneficiaries: [
+  //     {
+  //       id: "20",
+  //       name: "Marcia Wallace",
+  //       imgUrl: "https://avatars.githubusercontent.com/u/125904818?v=4",
+  //     },
+  //     {
+  //       id: "21",
+  //       name: "Thomas Whitaker",
+  //       imgUrl: "https://avatars.githubusercontent.com/u/79245174?v=4",
+  //     },
+  //     {
+  //       id: "22",
+  //       name: "William Harris",
+  //       imgUrl: "https://avatars.githubusercontent.com/u/114681364?v=4",
+  //     },
+
+  //   ],
+  // };
+
+  const { data: walletData, isLoading: walletLoading } = useQuery({
+    queryKey: ["wallet"],
+    queryFn: getUserWallet,
+  });
+
+  const { data: transactionsData, isLoading: transactionsLoading } = useQuery({
+    queryKey: ["wallet", "transactions"],
+    queryFn: getUserWalletTransactions,
+  });
+
+  const { isLoading: userLoading, user } = useAuthContext();
+  const loading = userLoading || walletLoading || transactionsLoading;
+
+  if (loading || !walletData || !transactionsData) {
+    return (
+      <div className="w-full flex justify-center py-20">
+        <Loader className="animate-spin" />
+      </div>
+    );
+  }
+
+  const { wallet } = walletData.data;
+  const { transactions } = transactionsData.data;
 
   const operations = [
     {
@@ -60,58 +84,6 @@ const Home = () => {
     },
   ];
 
-  const twoHoursAgo = new Date(Date.now() - 2 * 60 * 60 * 1000);
-  const fiveHoursAgo = new Date(Date.now() - 5 * 60 * 60 * 1000);
-  const onDayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
-  const latestTransactions = [
-    {
-      id: "20",
-      amount: 50000,
-      direction: "credit", // credit debit
-      type: "top_up", // top_up send receive refund
-      createdAt: twoHoursAgo,
-      transferId: null,
-    },
-    {
-      id: "21",
-      amount: 100000,
-      direction: "debit", // credit debit
-      type: "send", // top_up send receive refund
-      createdAt: fiveHoursAgo,
-      transferId: "30",
-      transfer: {
-        sender: {
-          name: "Mouad khanouch",
-          imgUrl:
-            "https://avatars.githubusercontent.com/u/125469605?s=400&u=24d2c42468509cddcf8efc1c5cf172eb3826e6dc&v=4",
-        },
-        receiver: {
-          name: "Marcia Wallace",
-          imgUrl: "https://avatars.githubusercontent.com/u/125904818?v=4",
-        },
-      },
-    },
-    {
-      id: "22",
-      amount: 600000,
-      direction: "credit", // credit debit
-      type: "receive", // top_up send receive refund
-      createdAt: onDayAgo,
-      transferId: "31",
-      transfer: {
-        sender: {
-          name: "Thomas Whitaker",
-          imgUrl: "https://avatars.githubusercontent.com/u/79245174?v=4",
-        },
-        receiver: {
-          name: "Mouad khanouch",
-          imgUrl:
-            "https://avatars.githubusercontent.com/u/125469605?s=400&u=24d2c42468509cddcf8efc1c5cf172eb3826e6dc&v=4",
-        },
-      },
-    },
-  ];
-
   return (
     <div className="flex max-w-3xl flex-col gap-2 mx-auto w-full md:max-w-5xl px-6 py-8">
       {/* Avatar & Name */}
@@ -132,8 +104,8 @@ const Home = () => {
       {/* Balance & operations */}
       <section className="flex mt-4 flex-col gap-2 items-center px-8 py-10 bg-gray-100/50 dark:bg-zinc-900/20 rounded-3xl drop-shadow-sm">
         <p className="text-muted-foreground/80">My balance</p>
-        <p className="text-3xl  font-bold">
-          {formatCentsToMAD(user?.wallet?.balance)}
+        <p className="text-3xl font-bold text-emerald-500">
+          {formatCentsToMAD(wallet?.balance)}
         </p>
 
         <div className="flex mt-8 justify-center items-center gap-7">
@@ -157,14 +129,14 @@ const Home = () => {
       <section className="mt-6">
         <h4 className="text-lg font-bold">Quick Send</h4>
         <div className="mt-5 flex items-center sm:gap-2 overflow-auto no-scrollbar">
-          {user?.beneficiaries?.length > 0 ? (
-            user.beneficiaries.map((beneficiary) => (
+          {wallet?.beneficiaries?.length > 0 ? (
+            wallet.beneficiaries.map((beneficiary) => (
               <div
                 key={beneficiary?.id}
                 className="flex items-center flex-col gap-2 w-20 overflow-hidden shrink-0"
               >
                 <Avatar className="size-12 sm:size-16 rounded-full">
-                  <AvatarImage src={beneficiary?.imgUrl} />
+                  <AvatarImage src={beneficiary?.imgUrl as string} />
 
                   <AvatarFallback className="rounded-full border border-gray-500">
                     {beneficiary?.name?.split(" ")?.[0]?.charAt(0)}
@@ -190,8 +162,8 @@ const Home = () => {
       <section className="mt-6">
         <h4 className="text-lg font-bold">Latest Transactions</h4>
         <div className="mt-5 flex flex-col gap-5 drop-shadow-sm">
-          {latestTransactions.length > 0 ? (
-            latestTransactions.map((tx) => {
+          {transactions.length > 0 ? (
+            transactions.map((tx) => {
               const [txUserAvatar, txUserName] =
                 tx.type === "top_up"
                   ? [user?.imgUrl, user?.name]
@@ -221,10 +193,7 @@ const Home = () => {
                             } ${txUserName}`}
                       </p>
                       <p className="text-xs sm:text-sm text-muted-foreground">
-                        {tx.createdAt?.toLocaleString("en-US", {
-                          dateStyle: "medium",
-                          timeStyle: "short",
-                        })}
+                        {formatDateTime(tx.createdAt)}
                       </p>
                     </div>
                   </div>

@@ -6,7 +6,13 @@ import { UserRoles } from "../lib/enums/userRoles.enum";
 
 type PublicUserFields = Pick<
   User,
-  "id" | "name" | "email" | "isEmailVerified" | "createdAt" | "updatedAt"
+  | "id"
+  | "name"
+  | "email"
+  | "isEmailVerified"
+  | "imgUrl"
+  | "createdAt"
+  | "updatedAt"
 >;
 
 type UserWithPassword = PublicUserFields & { password: string };
@@ -16,6 +22,7 @@ export const publicUserSelect = {
   name: true,
   email: true,
   isEmailVerified: true,
+  imgUrl: true,
   createdAt: true,
   updatedAt: true,
 };

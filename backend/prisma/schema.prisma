@@ -50,6 +50,8 @@ model User {
   transfersSent     Transfer[]         @relation("Sender")
   transfersReceived Transfer[]         @relation("Receiver")
   refundsIssued     Refund[]           @relation("RefundedBy")
+
+  savedByWallets Wallet[] @relation("WalletBeneficiaries")
 }
 
 model Wallet {
@@ -59,6 +61,8 @@ model Wallet {
   user         User                @relation(fields: [userId], references: [id], onDelete: Cascade)
   topups       WalletTopup[]
   transactions WalletTransaction[]
+
+  beneficiaries User[] @relation("WalletBeneficiaries")
 }
 
 model WalletTopup {

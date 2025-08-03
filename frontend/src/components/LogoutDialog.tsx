@@ -63,6 +63,7 @@ const LogoutDialog = (props: {
               variant="destructive"
               type="button"
               onClick={handleLogout}
+              className="ring-0 outline-offset-0"
             >
               {isPending && <Loader className="animate-spin" />}
               Yes

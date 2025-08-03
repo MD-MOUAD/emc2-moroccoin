@@ -1,11 +1,12 @@
 import React, { useState } from "react";
 import { z } from "zod";
-import { walletTopup } from "@/lib/api";
-import { useMutation } from "@tanstack/react-query";
+import { getUserWallet, walletTopup } from "@/lib/api";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Loader } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
+import { formatCentsToMAD } from "@/lib/money";
 
 const TopUpSchema = z.object({
   amount: z
@@ -43,6 +44,11 @@ const WalletTopupPage = () => {
 
   // Step control: 1=amount, 2=payment form, 3=confirmation
   const [step, setStep] = useState(1);
+
+  const { data: walletData, isLoading } = useQuery({
+    queryKey: ["wallet"],
+    queryFn: getUserWallet,
+  });
 
   const { mutate, isPending } = useMutation({
     mutationFn: walletTopup,
@@ -150,6 +156,7 @@ const WalletTopupPage = () => {
     if (!validatePayment()) return;
     setStep(3);
   };
+  const queryClient = useQueryClient();
 
   // Confirm payment and call mutate
   const onConfirm = () => {
@@ -170,6 +177,8 @@ const WalletTopupPage = () => {
           setCardNumber("");
           setExpiry("");
           setCvv("");
+
+          queryClient.invalidateQueries({ queryKey: ["wallet"] });
         },
         onError: () => {
           toast({
@@ -181,6 +190,16 @@ const WalletTopupPage = () => {
       }
     );
   };
+
+  if (isLoading || !walletData || !walletData) {
+    return (
+      <div className="w-full flex justify-center py-20">
+        <Loader className="animate-spin" />
+      </div>
+    );
+  }
+
+  const { wallet } = walletData.data;
 
   return (
     <div className="max-w-3xl mx-auto px-6 py-8">
@@ -194,7 +213,9 @@ const WalletTopupPage = () => {
 
       <div className="flex items-center justify-between bg-muted rounded-xl px-6 py-4 mb-6 shadow-sm">
         <p className="text-muted-foreground text-sm">Current Balance</p>
-        <span className="text-2xl font-bold text-primary">1,250 MAD</span>
+        <span className="text-2xl font-bold text-emerald-500">
+          {formatCentsToMAD(wallet.balance)}
+        </span>
       </div>
       {step === 1 && (
         <form onSubmit={onAmountSubmit}>

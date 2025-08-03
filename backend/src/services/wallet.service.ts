@@ -2,10 +2,21 @@ import { HTTPStatus } from "../config/http.config";
 import prisma from "../lib/prisma";
 import { appAssert } from "../lib/utils/catch-errors";
 import { toCents } from "../lib/utils/money";
+import { getUserByEmail, getUserById } from "./user.service";
 
 export const getWalletDetails = async (userId: string) => {
   const wallet = await prisma.wallet.findUnique({
     where: { userId },
+    include: {
+      beneficiaries: {
+        select: {
+          id: true,
+          name: true,
+          email: true,
+          imgUrl: true,
+        },
+      },
+    },
   });
 
   appAssert(wallet, HTTPStatus.NOT_FOUND, "Wallet not found");
@@ -64,11 +75,8 @@ export const sendMoney = async (
     prisma.wallet.findUnique({ where: { userId: receiverId } }),
   ]);
 
-  appAssert(
-    sender && receiver,
-    HTTPStatus.NOT_FOUND,
-    "Sender or receiver wallet not found"
-  );
+  appAssert(sender, HTTPStatus.NOT_FOUND, "Sender wallet not found");
+  appAssert(receiver, HTTPStatus.NOT_FOUND, "Receiver wallet not found");
 
   appAssert(
     sender.balance >= amountInCents,
@@ -128,10 +136,10 @@ export const getWalletTransactions = async (userId: string) => {
       transfer: {
         select: {
           sender: {
-            select: { id: true, name: true, email: true },
+            select: { id: true, name: true, email: true, imgUrl: true },
           },
           receiver: {
-            select: { id: true, name: true, email: true },
+            select: { id: true, name: true, email: true, imgUrl: true },
           },
         },
       },
@@ -142,5 +150,40 @@ export const getWalletTransactions = async (userId: string) => {
     message: "Wallet transactions fetched successfully.",
     total: transactions.length,
     transactions,
+  };
+};
+
+export const addBeneficiary = async (
+  userId: string,
+  beneficiaryEmail: string
+) => {
+  const [user, beneficiary] = await Promise.all([
+    getUserById(userId),
+    getUserByEmail(beneficiaryEmail),
+  ]);
+
+  appAssert(user, HTTPStatus.NOT_FOUND, "User not found");
+  appAssert(beneficiary, HTTPStatus.NOT_FOUND, "Beneficiary user not found");
+  appAssert(
+    beneficiary.id !== userId,
+    HTTPStatus.BAD_REQUEST,
+    "Cannot add yourself"
+  );
+
+  const wallet = await prisma.wallet.findUnique({ where: { userId } });
+  appAssert(wallet, HTTPStatus.NOT_FOUND, "Wallet not found");
+
+  await prisma.wallet.update({
+    where: { id: wallet.id },
+    data: {
+      beneficiaries: {
+        connect: { id: beneficiary.id },
+      },
+    },
+  });
+
+  return {
+    message: "Beneficiary added successfully.",
+    beneficiary,
   };
 };
